@@ -108,7 +108,7 @@ def create_app(overrides=None):
             conn.close()
     return app
 
+application = create_app()
 
 if __name__ == "__main__":
-    application = create_app()
     application.run(host=C.Config.HOST, port=C.Config.PORT, debug=C.Config.DEBUG, use_reloader=False)
