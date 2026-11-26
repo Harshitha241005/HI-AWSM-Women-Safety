@@ -1,0 +1,86 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Safety Assessment - HI-AWSM{% endblock %}
+{% block page_title %}Safety Assessment{% endblock %}
+{% block page_sub %}Select a location and time. The backend runs geospatial and temporal analysis, five models, decision fusion, classification and prioritisation.{% endblock %}
+{% block content %}
+{{ m.synth_note(active_dataset) }}
+{% if not ctx_ok %}{{ m.empty('No processed dataset is active. Activate a dataset first.', 'datasets.datasets', 'Open Dataset Management') }}
+{% elif not has_models %}{{ m.empty('The prediction models have not been trained yet. Training the five models takes about two minutes.', 'ml.model_comparison', 'Train the models') }}
+{% else %}
+<form method="post" id="assessForm" class="row g-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="col-lg-7"><div class="panel">
+    <h5>1. Choose the location</h5>
+    <p class="small text-muted">Click on the map near a district marker (blue dots) or choose a district. The nearest district is found with the Haversine distance.</p>
+    <div id="amap" class="map"></div>
+    <div id="locInfo" class="small mt-2 text-muted">No point selected yet.</div>
+  </div></div>
+  <div class="col-lg-5"><div class="panel">
+    <h5>2. Assessment details</h5>
+    <div class="mb-2"><label class="form-label" for="location">Location name (optional)</label><input class="form-control" id="location" name="location" value="{{ form.get('location','') }}" placeholder="e.g. Bus stand, near college"></div>
+    <div class="row g-2">
+      <div class="col-7"><label class="form-label" for="district_id">District</label>
+        <select class="form-select" id="district_id" name="district_id"><option value="">- select or click map -</option>
+          {% for d in districts %}<option value="{{ d.district_id }}" {{ 'selected' if form.get('district_id') == d.district_id|string }}>{{ d.district }}</option>{% endfor %}</select></div>
+      <div class="col-5"><label class="form-label" for="state">State</label><input class="form-control" id="state" readonly placeholder="auto"></div>
+    </div>
+    <div class="row g-2 mt-0">
+      <div class="col-6"><label class="form-label" for="latitude">Latitude</label><input class="form-control" id="latitude" name="latitude" value="{{ form.get('latitude','') }}" inputmode="decimal"></div>
+      <div class="col-6"><label class="form-label" for="longitude">Longitude</label><input class="form-control" id="longitude" name="longitude" value="{{ form.get('longitude','') }}" inputmode="decimal"></div>
+    </div>
+    <div class="row g-2 mt-0">
+      <div class="col-6"><label class="form-label" for="assessment_date">Date</label><input class="form-control" type="date" id="assessment_date" name="assessment_date" value="{{ form.get('assessment_date','') }}" required></div>
+      <div class="col-6"><label class="form-label" for="assessment_time">Time</label><input class="form-control" type="time" id="assessment_time" name="assessment_time" value="{{ form.get('assessment_time','') }}" required></div>
+    </div>
+    <div class="mt-2"><label class="form-label" for="travel_context">Travel context</label>
+      <select class="form-select" id="travel_context" name="travel_context">{% for t in travel %}<option value="{{ t }}" {{ 'selected' if form.get('travel_context') == t }}>{{ t or '- not specified -' }}</option>{% endfor %}</select>
+      <div class="form-text">Used only to tailor the suggested precautions, not as a model input.</div></div>
+    <div class="mt-2"><label class="form-label" for="recent_counts">Recent incidents nearby (optional)</label>
+      <input class="form-control" id="recent_counts" name="recent_counts" value="{{ form.get('recent_counts','') }}" placeholder="6 numbers, oldest first, e.g. 2,3,3,4,5,6">
+      <div class="form-text">Incidents in each of the last six 3-hour slots, if known. Leave empty to use the district's typical history.</div></div>
+    <button class="btn btn-grad w-100 mt-3" type="submit"><i class="fa-solid fa-shield-heart me-1"></i>Run safety assessment</button>
+  </div></div>
+</form>
+{% if result %}{% include "_result.html" %}{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if ctx_ok and has_models %}
+<script>
+onReady(function () {
+  const districts = {{ districts|tojson }};
+  const map = HI.map('amap', [22.5, 79], 5);
+  if (!map) return;
+  const pts = districts.filter(d => d.lat !== null && d.lon !== null);
+  pts.forEach(d => L.circleMarker([d.lat, d.lon], {radius: 5, color: '#3E6FD8', fillColor: '#3E6FD8', fillOpacity: .7, weight: 1}).bindTooltip(d.district).addTo(map).on('click', e => { L.DomEvent.stopPropagation(e); pick(e.latlng.lat, e.latlng.lng, d.district_id); }));
+  if (pts.length) map.fitBounds(pts.map(d => [d.lat, d.lon]), {padding: [30, 30]});
+  let marker = null;
+  const info = document.getElementById('locInfo');
+  async function pick(lat, lon, did) {
+    if (marker) map.removeLayer(marker);
+    marker = L.marker([lat, lon]).addTo(map);
+    document.getElementById('latitude').value = lat.toFixed(5);
+    document.getElementById('longitude').value = lon.toFixed(5);
+    try {
+      const r = await HI.csrfFetch('/api/locate?lat=' + lat + '&lon=' + lon);
+      const j = await r.json();
+      if (!r.ok) { info.textContent = j.error || 'Could not locate.'; return; }
+      document.getElementById('district_id').value = (did !== undefined ? did : j.district_id);
+      document.getElementById('state').value = j.state || '';
+      info.innerHTML = 'Nearest district <strong>' + j.district + '</strong> (' + j.distance_km + ' km) &middot; Rg ' + j.rg + ' &middot; ' + j.zone +
+        (j.within_coverage ? '' : ' <span class="text-danger">- outside the dataset coverage (limit 250 km): choose a point nearer a marker.</span>');
+    } catch (e) { info.textContent = 'Location lookup failed.'; }
+  }
+  map.on('click', e => pick(e.latlng.lat, e.latlng.lng));
+  document.getElementById('district_id').addEventListener('change', function () {
+    const d = districts.find(x => String(x.district_id) === this.value);
+    if (d && d.lat !== null) { map.setView([d.lat, d.lon], 7); pick(d.lat, d.lon, d.district_id); }
+  });
+  const lat = parseFloat(document.getElementById('latitude').value), lon = parseFloat(document.getElementById('longitude').value);
+  if (!isNaN(lat) && !isNaN(lon)) { marker = L.marker([lat, lon]).addTo(map); }
+});
+</script>
+{% endif %}
+{% endblock %}

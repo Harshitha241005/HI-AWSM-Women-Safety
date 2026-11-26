@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="Geographical risk mapping">
+  <defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#103A4F"/><stop offset="1" stop-color="#2A9D8F"/></linearGradient></defs>
+  <rect width="480" height="300" rx="20" fill="url(#a)"/>
+  <rect x="30" y="30" width="420" height="240" rx="14" fill="#fff" opacity=".13"/><g stroke="#fff" stroke-opacity=".35"><path d="M30 110h420M30 190h420M170 30v240M310 30v240"/></g><circle cx="150" cy="120" r="46" fill="#FF6B6B" opacity=".55"/><circle cx="300" cy="180" r="34" fill="#E69A0C" opacity=".6"/><circle cx="380" cy="90" r="24" fill="#2E9E5B" opacity=".65"/><g fill="#fff"><path d="M150 98c-9 0-16 7-16 16 0 12 16 30 16 30s16-18 16-30c0-9-7-16-16-16z"/><circle cx="150" cy="114" r="5" fill="#103A4F"/></g>
+</svg>

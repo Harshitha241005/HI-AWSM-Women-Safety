@@ -1,0 +1,42 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Temporal Analysis - HI-AWSM{% endblock %}
+{% block page_title %}Temporal Crime Analysis{% endblock %}
+{% block page_sub %}Monthly patterns, eight three-hour intervals and the temporal risk T<sub>c</sub>.{% endblock %}
+{% block content %}
+{% if not data %}{{ m.empty('No processed dataset is active.', 'datasets.datasets', 'Open Dataset Management') }}
+{% else %}
+{{ m.synth_note(ctx.dataset) }}
+{% if ctx.report.temporal_source != 'actual' %}<div class="disclaimer mb-3"><i class="fa-solid fa-triangle-exclamation me-1"></i><strong>Assumed time profile.</strong> This dataset has no {{ 'time-of-day' if ctx.report.temporal_source == 'assumed_slot_profile' else 'month or time-of-day' }} information, so incidents were spread over time with a generic profile. The charts below show that assumption, not real incident times.</div>{% endif %}
+<form class="panel d-flex flex-wrap gap-2 align-items-end" method="get">
+  <div><label class="form-label small mb-0" for="district_id">District filter</label>
+    <select class="form-select" id="district_id" name="district_id" onchange="this.form.submit()"><option value="">All districts (average)</option>{% for d in districts %}<option value="{{ d.district_id }}" {{ 'selected' if selected == d.district_id }}>{{ d.district }}</option>{% endfor %}</select></div>
+  <noscript><button class="btn btn-grad">Apply</button></noscript>
+</form>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="panel"><h5>Monthly crime trend (average incidents per year)</h5><div style="height:280px"><canvas id="tMonth"></canvas></div></div></div>
+  <div class="col-lg-5"><div class="panel"><h5>Three-hour crime distribution</h5><div style="height:280px"><canvas id="tSlot"></canvas></div></div></div>
+  <div class="col-12"><div class="panel"><h5>Temporal heat map: average incidents per year (month x 3-hour interval)</h5>
+    <div class="table-responsive"><table class="table heat mb-0"><thead><tr><th></th>{% for s in slot_labels %}<th class="small text-center">{{ s }}</th>{% endfor %}</tr></thead><tbody>
+      {% for row in data.heatmap %}{% set mi = loop.index0 %}<tr><th class="small">{{ months[mi] }}</th>{% for c in row %}<td style="background:{{ c.c }}" title="{{ months[mi] }} {{ slot_labels[loop.index0] }}: {{ c.v }}">{{ c.v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Temporal risk T<sub>c</sub> (0 = quietest, 1 = busiest interval)</h5>
+    <div class="table-responsive"><table class="table table-sm heat mb-0"><thead><tr><th></th>{% for s in slot_labels %}<th class="small text-center">{{ s[:5] }}</th>{% endfor %}</tr></thead><tbody>
+      {% for row in data.tc %}{% set mi = loop.index0 %}<tr><th class="small">{{ months[mi] }}</th>{% for v in row %}<td style="background:rgba(109,63,200,{{ (0.08 + 0.8*v)|round(2) }});color:{{ '#fff' if v > 0.55 else '#222' }}">{{ '%.2f'|format(v) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    <div class="small text-muted mt-2">T<sub>c</sub> is computed from the training years of the active dataset (Eq. 2).</div></div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Historical pattern: incidents per year</h5><div style="height:280px"><canvas id="tYear"></canvas></div></div></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if data %}
+<script>
+onReady(function () {
+  const d = {{ data|tojson }};
+  HI.line('tMonth', {{ months|tojson }}, [{label: 'Incidents per year', data: d.monthly, borderColor: HI.colors.purple, backgroundColor: 'rgba(109,63,200,.15)', fill: true}], {plugins: {legend: {display: false}}});
+  HI.bar('tSlot', {{ slot_labels|tojson }}, [{label: 'Incidents per year', data: d.slots, backgroundColor: d.slots.map((v, i) => [0, 1, 6, 7].includes(i) ? HI.colors.navy : HI.colors.teal)}], {plugins: {legend: {display: false}}});
+  HI.line('tYear', Object.keys(d.yearly), [{label: 'Incidents', data: Object.values(d.yearly), borderColor: HI.colors.blue, backgroundColor: 'rgba(62,111,216,.12)', fill: true}], {plugins: {legend: {display: false}}});
+});
+</script>
+{% endif %}
+{% endblock %}

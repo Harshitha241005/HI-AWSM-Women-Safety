@@ -1,0 +1,36 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Historical Records - HI-AWSM{% endblock %}
+{% block page_title %}Historical Records{% endblock %}
+{% block page_sub %}All your saved safety assessments. Records persist after the application is closed and are private to you.{% endblock %}
+{% block content %}
+<form class="panel row g-2 align-items-end" method="get">
+  <div class="col-md-3"><label class="form-label small mb-0" for="q">Search</label><input class="form-control form-control-sm" id="q" name="q" value="{{ f.q or '' }}" placeholder="ID, location or district"></div>
+  <div class="col-md-2"><label class="form-label small mb-0" for="date_from">From date</label><input class="form-control form-control-sm" type="date" id="date_from" name="date_from" value="{{ f.date_from or '' }}"></div>
+  <div class="col-md-2"><label class="form-label small mb-0" for="date_to">To date</label><input class="form-control form-control-sm" type="date" id="date_to" name="date_to" value="{{ f.date_to or '' }}"></div>
+  <div class="col-md-2"><label class="form-label small mb-0" for="location">Location</label><input class="form-control form-control-sm" id="location" name="location" value="{{ f.location or '' }}"></div>
+  <div class="col-md-1"><label class="form-label small mb-0" for="level">Level</label><select class="form-select form-select-sm" id="level" name="level"><option value="">All</option>{% for l in ['LOW','MEDIUM','HIGH'] %}<option {{ 'selected' if f.level == l }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="col-md-1"><label class="form-label small mb-0" for="priority">Priority</label><select class="form-select form-select-sm" id="priority" name="priority"><option value="">All</option>{% for p in ['P1','P2','P3','P4'] %}<option {{ 'selected' if f.priority == p }}>{{ p }}</option>{% endfor %}</select></div>
+  <div class="col-md-1 d-grid"><button class="btn btn-grad btn-sm">Filter</button></div>
+</form>
+<form class="panel" method="get" action="{{ url_for('history.compare') }}" id="cmpForm">
+  <div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><div class="small text-muted">{{ records|length }} record(s). Tick two records to compare them.</div>
+    <div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" type="submit" id="cmpBtn" disabled><i class="fa-solid fa-code-compare me-1"></i>Compare selected</button>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('history.export', q=f.q, date_from=f.date_from, date_to=f.date_to, location=f.location, level=f.level, priority=f.priority) }}"><i class="fa-solid fa-file-csv me-1"></i>Export CSV</a></div></div>
+  {% if records %}<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th></th><th>ID</th><th>Location</th><th>District</th><th>Date</th><th>Time</th><th>R<sub>g</sub></th><th>T<sub>c</sub></th><th>Score</th><th>Level</th><th>Priority</th><th></th></tr></thead><tbody>
+    {% for r in records %}<tr><td><input class="form-check-input pick" type="checkbox" value="{{ r.id }}" aria-label="select {{ r.id }}"></td><td>#{{ r.id }}</td><td>{{ r.location }}</td><td>{{ r.district }}</td><td>{{ r.assessment_date }}</td><td>{{ r.assessment_time }}</td><td>{{ '%.2f'|format(r.geospatial_risk) }}</td><td>{{ '%.2f'|format(r.temporal_risk) }}</td><td>{{ '%.3f'|format(r.threat_score) }}</td><td>{{ m.level(r.threat_level) }}</td><td>{{ m.priority(r.priority_level) }}</td><td><a class="btn btn-sm btn-light" href="{{ url_for('history.detail', aid=r.id) }}">Details</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="text-muted mb-0 py-3">No records match. <a href="{{ url_for('assessment.assess') }}">Run a safety assessment</a>.</p>{% endif %}
+  <input type="hidden" name="a" id="cmpA"><input type="hidden" name="b" id="cmpB">
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+onReady(function () {
+  const picks = Array.from(document.querySelectorAll('.pick')), btn = document.getElementById('cmpBtn');
+  function upd() { const sel = picks.filter(p => p.checked); btn.disabled = sel.length !== 2; if (sel.length > 2) { sel[0].checked = false; upd(); return; } document.getElementById('cmpA').value = sel[0] ? sel[0].value : ''; document.getElementById('cmpB').value = sel[1] ? sel[1].value : ''; }
+  picks.forEach(p => p.addEventListener('change', upd));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Dataset #{{ ds.id }} - HI-AWSM{% endblock %}
+{% block page_title %}{{ ds.dataset_name }}{% endblock %}
+{% block page_sub %}Dataset #{{ ds.id }} &middot; {{ type_labels[ds.dataset_type] }} &middot; status: {{ ds.status }}{% endblock %}
+{% block content %}
+<a class="btn btn-sm btn-light mb-2" href="{{ url_for('datasets.datasets') }}"><i class="fa-solid fa-arrow-left me-1"></i>All datasets</a>
+{% if ds.dataset_type == 'synthetic_demo' %}<div class="synthetic-note mb-3"><i class="fa-solid fa-flask me-1"></i><strong>{{ synth_label }}.</strong> District names (D01...) and all records are artificial.</div>{% endif %}
+<div class="panel d-flex flex-wrap gap-2 align-items-center">
+  <form method="post" action="{{ url_for('datasets.preprocess', did=ds.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-grad btn-sm" {{ 'disabled' if report.problems }}><i class="fa-solid fa-broom me-1"></i>{{ 'Re-run preprocessing' if ds.status == 'processed' else 'Preprocess dataset' }}</button></form>
+  <form method="post" action="{{ url_for('datasets.activate', did=ds.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary btn-sm" {{ 'disabled' if ds.status != 'processed' or ds.is_active }}><i class="fa-solid fa-bolt me-1"></i>{{ 'Active dataset' if ds.is_active else 'Make active' }}</button></form>
+  <a class="btn btn-outline-secondary btn-sm {{ '' if ds.is_active and ds.status == 'processed' else 'disabled' }}" href="{{ url_for('ml.model_comparison') }}"><i class="fa-solid fa-brain me-1"></i>Train models on this dataset</a>
+</div>
+{% if report.problems %}<div class="alert alert-danger"><strong>Problems found:</strong><ul class="mb-0">{% for p in report.problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+{% if report.warnings %}<div class="alert alert-warning"><strong>Warnings:</strong><ul class="mb-0">{% for p in report.warnings %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="row g-3">
+  <div class="col-lg-4"><div class="panel"><h5>Column validation</h5><table class="table table-sm small mb-0"><tbody>
+    <tr><td>Rows in file</td><td>{{ '{:,}'.format(report.rows or 0) }}</td></tr><tr><td>Districts</td><td>{{ report.n_districts }}</td></tr>
+    <tr><td>Years</td><td>{{ report.years[0] ~ '-' ~ report.years[-1] if report.years else '-' }} ({{ report.years|length }})</td></tr>
+    <tr><td>Time information</td><td>{{ {'actual':'actual (month and time slot in the file)','assumed_slot_profile':'month in file; time slot ASSUMED','assumed_month_and_slot_profile':'annual totals; month and slot ASSUMED'}.get(report.temporal_source, '-') }}</td></tr>
+    <tr><td>Duplicate rows</td><td>{{ report.duplicates_exact }} exact / {{ report.duplicates_key }} by key</td></tr>
+    {% if report.processed_rows %}<tr><td>Processed records</td><td>{{ '{:,}'.format(report.processed_rows) }}</td></tr><tr><td>Districts with coordinates</td><td>{{ report.districts_with_coordinates }} / {{ report.processed_districts }}</td></tr><tr><td>Context columns used</td><td>{{ report.context_attributes_used|join(', ') or 'none' }}</td></tr>{% endif %}</tbody></table>
+    {% if report.cleaning %}<div class="small mt-2 text-muted">Cleaning: {{ report.cleaning.non_numeric_or_missing_counts_set_to_0 }} non-numeric/missing counts set to 0, {{ report.cleaning.negative_counts_set_to_0 }} negative counts set to 0, {{ report.cleaning.rows_dropped_missing_key_fields }} rows dropped (missing key fields), {{ report.cleaning.duplicate_rows_removed }} duplicates removed.</div>{% endif %}</div></div>
+  <div class="col-lg-4"><div class="panel"><h5>Crime category distribution</h5><div style="height:260px"><canvas id="dCat"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="panel"><h5>Missing-value analysis</h5><div class="table-responsive" style="max-height:260px;overflow:auto"><table class="table table-sm small"><thead><tr><th>Column</th><th>Missing</th><th>%</th></tr></thead><tbody>{% for r in report.missing %}<tr><td>{{ r.column }}</td><td>{{ r.missing }}</td><td>{{ r.percent }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-12"><div class="panel"><h5>Feature summary (crime categories)</h5><div class="table-responsive"><table class="table table-sm small"><thead><tr><th>Category</th><th>Source column</th><th>Mean</th><th>Min</th><th>Max</th><th>Total</th></tr></thead><tbody>
+    {% for r in report.feature_summary %}<tr><td>{{ r.feature }}</td><td>{{ r.column }}</td><td>{{ r.mean }}</td><td>{{ r.min }}</td><td>{{ r.max }}</td><td>{{ '{:,}'.format(r.total) }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+  {% if prev %}<div class="col-12"><div class="panel"><h5>Dataset preview (first 20 of {{ '{:,}'.format(prev.total_rows) }} rows)</h5><div class="table-responsive"><table class="table table-sm small"><thead><tr>{% for c in prev.columns %}<th>{{ c[:28] }}</th>{% endfor %}</tr></thead><tbody>{% for row in prev.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></div></div>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+onReady(function () {
+  const dist = {{ (report.category_distribution or {})|tojson }};
+  const cats = Object.keys(dist);
+  if (cats.length) HI.chart('dCat', {type: 'bar', data: {labels: cats.map(c => c.length > 20 ? c.slice(0, 18) + '...' : c), datasets: [{data: Object.values(dist), backgroundColor: HI.palette}]}, options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+});
+</script>
+{% endblock %}

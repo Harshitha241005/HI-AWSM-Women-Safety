@@ -1,0 +1,34 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Threat Classification - HI-AWSM{% endblock %}
+{% block page_title %}Threat Classification{% endblock %}
+{% block page_sub %}The fused threat score is classified as LOW, MEDIUM or HIGH with documented, consistent thresholds.{% endblock %}
+{% block content %}
+{% if not art %}{{ m.empty('Train the models first.', 'ml.model_comparison', 'Open AI Prediction Models') }}
+{% else %}
+<div class="row g-3">
+  <div class="col-lg-6"><div class="panel"><h5>Classification thresholds</h5>
+    <table class="table table-sm"><thead><tr><th>Level</th><th>Rule</th><th>Meaning</th></tr></thead><tbody>
+      <tr><td>{{ m.level('LOW') }}</td><td>score &lt; {{ '%.3f'|format(fusion.tau1) }}</td><td class="small">Low estimated risk</td></tr>
+      <tr><td>{{ m.level('MEDIUM') }}</td><td>{{ '%.3f'|format(fusion.tau1) }} &le; score &lt; {{ '%.3f'|format(fusion.tau2) }}</td><td class="small">Some risk; stay alert</td></tr>
+      <tr><td>{{ m.level('HIGH') }}</td><td>score &ge; {{ '%.3f'|format(fusion.tau2) }}</td><td class="small">High estimated risk</td></tr></tbody></table>
+    <ul class="small mb-0"><li>&tau;<sub>2</sub> is the threshold with the best F1-score on the <strong>validation years</strong>.</li><li>&tau;<sub>1</sub> is the highest threshold that still keeps at least 95 % of high-threat slots at Medium or above.</li><li>The same thresholds are used everywhere in the application.</li></ul></div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Reliability of the levels (test years)</h5>
+    <table class="table table-sm"><thead><tr><th>Predicted level</th><th>Slots</th><th>Actually high-threat</th></tr></thead><tbody>
+      {% for k in ['LOW','MEDIUM','HIGH'] %}{% set r = fusion.reliability[k] %}<tr><td>{{ m.level(k) }}</td><td>{{ '{:,}'.format(r.count) }}</td><td>{{ '%.1f'|format(100*r.observed_high_rate) ~ ' %' if r.observed_high_rate is not none else '-' }}</td></tr>{% endfor %}</tbody></table>
+    <div class="small text-muted">A useful classifier shows a clearly rising share from LOW to HIGH. Values are measured on years the models never saw.</div></div></div>
+  <div class="col-lg-4"><div class="panel"><h5>Your assessments by level</h5><div style="height:230px">{% if stats.total %}<canvas id="tcDist"></canvas>{% else %}<p class="text-muted text-center pt-5 small">No assessments yet.</p>{% endif %}</div></div></div>
+  <div class="col-lg-8"><div class="panel"><h5>Risk indicators and main contributing features</h5>
+    <p class="small">Risk indicators come from four feature groups: <span class="metric-pill">Geospatial (R<sub>g</sub>, severity share, coordinates)</span><span class="metric-pill">Temporal (T<sub>c</sub>, calendar)</span><span class="metric-pill">Contextual (if supplied)</span><span class="metric-pill">Recent history</span></p>
+    {% if example %}<div class="small fw-bold mb-1">Latest assessment #{{ example.id }} ({{ example.threat_level }}):</div><table class="table table-sm small"><thead><tr><th>Feature</th><th>Group</th><th>Value</th><th></th></tr></thead><tbody>{% for f in example.explanation.top_features %}<tr><td title="{{ f.description }}"><code>{{ f.feature }}</code></td><td>{{ f.group }}</td><td>{{ f.value }}</td><td class="text-muted">{{ f.direction }}</td></tr>{% endfor %}</tbody></table>
+      <div class="small fw-bold">Suggested precautionary actions</div><ul class="small mb-0">{% for r in example.recommendations[:4] %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% else %}<p class="text-muted small mb-0">Run an assessment to see its contributing features and suggested actions here.</p>{% endif %}</div></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if art and stats.total %}
+<script>onReady(function () { HI.doughnut('tcDist', ['Low', 'Medium', 'High'], [{{ stats.low }}, {{ stats.medium }}, {{ stats.high }}], [HI.colors.low, HI.colors.med, HI.colors.high]); });</script>
+{% endif %}
+{% endblock %}

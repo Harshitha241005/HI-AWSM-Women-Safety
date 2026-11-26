@@ -1,0 +1,9 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% block title %}Assessment #{{ result.id }} - HI-AWSM{% endblock %}
+{% block page_title %}Assessment #{{ result.id }}{% endblock %}
+{% block page_sub %}Stored on {{ result.created_at }}. Only you can see this record.{% endblock %}
+{% block content %}
+<a class="btn btn-sm btn-light mb-2" href="{{ url_for('history.history') }}"><i class="fa-solid fa-arrow-left me-1"></i>Back to history</a>
+{% include "_result.html" %}
+{% endblock %}

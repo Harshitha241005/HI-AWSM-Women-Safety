@@ -1,0 +1,11 @@
+{% set app_layout = false %}
+{% extends "base.html" %}
+{% block title %}{{ title }} - HI-AWSM{% endblock %}
+{% block public %}
+<div class="auth-wrap"><div class="auth-card text-center">
+  <img src="{{ url_for('static', filename='images/logo.svg') }}" width="64" alt="logo">
+  <h1 class="display-4 fw-bold mt-2" style="color:#6D3FC8">{{ code }}</h1>
+  <h2 class="h4">{{ title }}</h2><p class="text-muted">{{ text }}</p>
+  <a class="btn btn-grad" href="{{ url_for('dashboard.index') }}">Back to home</a>
+</div></div>
+{% endblock %}

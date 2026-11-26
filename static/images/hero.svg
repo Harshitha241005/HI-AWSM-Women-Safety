@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" role="img" aria-label="Network, map and shield illustration">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B1437"/><stop offset=".55" stop-color="#241A5A"/><stop offset="1" stop-color="#3A1F78"/></linearGradient>
+    <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7A4FBF"/><stop offset="1" stop-color="#22D3C5"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#22D3C5" stop-opacity=".45"/><stop offset="1" stop-color="#22D3C5" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#fff" stroke-opacity=".07"/></pattern>
+  </defs>
+  <rect width="900" height="560" rx="28" fill="url(#bg)"/><rect width="900" height="560" rx="28" fill="url(#grid)"/>
+  <circle cx="610" cy="270" r="230" fill="url(#glow)"/>
+  <g stroke="url(#gl)" stroke-width="2" opacity=".75" fill="none">
+    <path d="M120 400 250 300 380 340 470 220 600 260 700 150 790 210"/><path d="M250 300 300 180 470 220"/><path d="M380 340 520 430 700 380 790 210"/><path d="M600 260 700 380"/><path d="M120 400 200 480 380 340"/>
+  </g>
+  <g fill="#0B1437" stroke="#22D3C5" stroke-width="2.5"><circle cx="120" cy="400" r="9"/><circle cx="250" cy="300" r="11"/><circle cx="380" cy="340" r="9"/><circle cx="470" cy="220" r="12"/><circle cx="600" cy="260" r="10"/><circle cx="700" cy="150" r="9"/><circle cx="790" cy="210" r="8"/><circle cx="520" cy="430" r="9"/><circle cx="700" cy="380" r="11"/><circle cx="300" cy="180" r="8"/><circle cx="200" cy="480" r="7"/></g>
+  <g fill="#FF6B6B" opacity=".9"><circle cx="470" cy="220" r="5"/><circle cx="700" cy="380" r="5"/><circle cx="250" cy="300" r="4"/></g>
+  <g transform="translate(560 120)">
+    <path d="M110 0 220 40v90c0 70-48 120-110 145C48 250 0 200 0 130V40z" fill="#0B1437" stroke="url(#gl)" stroke-width="6"/>
+    <path d="M110 30 190 58v70c0 52-34 90-80 108-46-18-80-56-80-108V58z" fill="url(#gl)" opacity=".22"/>
+    <g stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"><path d="M110 80 70 125M110 80l40 45M70 125l20 50M150 125l-20 50M90 175h40M70 125h80"/></g>
+    <g fill="#fff"><circle cx="110" cy="80" r="11"/><circle cx="70" cy="125" r="9"/><circle cx="150" cy="125" r="9"/><circle cx="90" cy="175" r="9"/><circle cx="130" cy="175" r="9"/></g>
+  </g>
+  <g fill="#fff" opacity=".9" font-family="Segoe UI, Arial, sans-serif"><text x="60" y="90" font-size="26" font-weight="700">Predict.</text><text x="60" y="126" font-size="26" font-weight="700" fill="#22D3C5">Protect.</text><text x="60" y="162" font-size="26" font-weight="700" fill="#B79CFF">Prevent.</text></g>
+</svg>

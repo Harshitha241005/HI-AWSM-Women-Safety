@@ -1,0 +1,46 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Hybrid Feature Fusion - HI-AWSM{% endblock %}
+{% block page_title %}Hybrid Feature Fusion{% endblock %}
+{% block page_sub %}F<sub>h</sub> = [R<sub>g</sub>, T<sub>c</sub>, X<sub>s</sub>]: geospatial, temporal and contextual features combined for the models.{% endblock %}
+{% block content %}
+{% if not ctx %}{{ m.empty('No processed dataset is active.', 'datasets.datasets', 'Open Dataset Management') }}
+{% else %}
+{{ m.synth_note(ctx.dataset) }}
+<div class="row g-3">
+  <div class="col-lg-7"><div class="panel"><h5>Feature set used by the models ({{ features|length }} features)</h5>
+    <p class="small text-muted">Only features that really exist in the dataset are used. R<sub>g</sub>, T<sub>c</sub> and the scaler come from the training years only; recent-incident features use only earlier slots.</p>
+    <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Feature</th><th>Group</th><th>Description</th><th>Importance</th></tr></thead><tbody>
+      {% for f in features %}<tr><td><code>{{ f.name }}</code></td><td>{{ f.group }}</td><td class="small">{{ f.description }}</td><td>{{ '%.3f'|format(f.importance) if f.importance is not none else '-' }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-5"><div class="panel"><h5>Feature importance (Random Forest)</h5>
+    {% if art and art.metrics.feature_importance %}<div style="height:360px"><canvas id="fImp"></canvas></div>{% else %}<p class="text-muted small">Train the models to see feature importance.</p>{% endif %}</div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Geospatial feature summary</h5>
+    {% if geo %}<p class="small mb-2">Districts per risk zone: {% for k, v in geo.zones.items() %}<span class="metric-pill">{{ k }}: {{ v }}</span>{% endfor %}</p>
+    <table class="table table-sm small"><thead><tr><th>Highest R<sub>g</sub></th><th>R<sub>g</sub></th><th>Zone</th></tr></thead><tbody>{% for r in geo.top[:5] %}<tr><td>{{ r.district }}</td><td>{{ '%.3f'|format(r.rg) }}</td><td>{{ r.zone }}</td></tr>{% endfor %}</tbody></table>{% endif %}</div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Temporal feature summary</h5><p class="small mb-2">Busiest month / 3-hour intervals by T<sub>c</sub> (training years):</p>
+    <table class="table table-sm small"><thead><tr><th>Month</th><th>Interval</th><th>T<sub>c</sub></th></tr></thead><tbody>{% for r in tc_summary %}<tr><td>{{ r.month }}</td><td>{{ r.slot }}</td><td>{{ r.tc }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-12"><div class="panel"><h5>Combined feature representation (fusion output) for a chosen district and time</h5>
+    {% if not art %}<p class="text-muted">Train the models first so that the same scaler and statistics can be applied.</p>{% else %}
+    <form class="row g-2 align-items-end mb-3" method="get">
+      <div class="col-md-4"><label class="form-label small" for="district_id">District</label><select class="form-select" id="district_id" name="district_id">{% for d in districts %}<option value="{{ d.district_id }}" {{ 'selected' if sel.district_id == d.district_id }}>{{ d.district }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label small" for="month">Month</label><select class="form-select" id="month" name="month">{% for i in range(1, 13) %}<option value="{{ i }}" {{ 'selected' if sel.month == i }}>{{ i }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><label class="form-label small" for="hour">Hour (0-23)</label><input class="form-control" type="number" min="0" max="23" id="hour" name="hour" value="{{ sel.hour }}"></div>
+      <div class="col-md-2"><button class="btn btn-grad w-100">Fuse</button></div></form>
+    {% if vector %}<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Feature</th><th>Group</th><th>Raw value</th><th>Standardised (model input)</th></tr></thead><tbody>
+      {% for v in vector %}<tr><td><code>{{ v.feature }}</code></td><td>{{ v.group }}</td><td>{{ '%.4f'|format(v.raw) }}</td><td>{{ '%.3f'|format(v.scaled) }}</td></tr>{% endfor %}</tbody></table></div>
+      <div class="small text-muted">These {{ vector|length }} standardised values form the fused feature vector F<sub>h</sub> passed to SVM, Random Forest, XGBoost and ANN. The LSTM receives the last six such vectors (18 hours).</div>{% endif %}{% endif %}</div></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if art and art.metrics.feature_importance %}
+<script>
+onReady(function () {
+  const imp = {{ art.metrics.feature_importance|tojson }};
+  const items = Object.entries(imp).sort((a, b) => b[1] - a[1]);
+  HI.chart('fImp', {type: 'bar', data: {labels: items.map(x => x[0]), datasets: [{data: items.map(x => x[1]), backgroundColor: HI.colors.purple}]}, options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+});
+</script>
+{% endif %}
+{% endblock %}

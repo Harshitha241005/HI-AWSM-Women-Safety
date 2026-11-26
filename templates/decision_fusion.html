@@ -1,0 +1,38 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Adaptive Decision Fusion - HI-AWSM{% endblock %}
+{% block page_title %}Adaptive Decision Fusion{% endblock %}
+{% block page_sub %}Model outputs are combined with weights derived from validation performance only.{% endblock %}
+{% block content %}
+{% if not art %}{{ m.empty('Train the models first.', 'ml.model_comparison', 'Open AI Prediction Models') }}
+{% else %}
+<div class="row g-3">
+  <div class="col-lg-5"><div class="panel"><h5>Fusion rule</h5>
+    <p class="mb-2"><strong>P<sub>th</sub> = &Sigma; &alpha;<sub>j</sub> P<sub>j</sub></strong> &nbsp;with&nbsp; <strong>&alpha;<sub>j</sub> = softmax(&kappa; &middot; AUC<sub>j</sub>)</strong>, &kappa; = {{ kappa|int }}</p>
+    <ul class="small mb-2"><li>AUC<sub>j</sub> is each model's ROC-AUC on the <strong>validation years</strong>. The test years are never used for weights.</li><li>A model that fails to predict is skipped and the remaining weights are re-normalised.</li><li>The configuration is stored in <code>trained_models/fusion_config.json</code>.</li></ul>
+    <div class="small">Medium threshold &tau;<sub>1</sub> = <strong>{{ '%.3f'|format(fusion.tau1) }}</strong>, high threshold &tau;<sub>2</sub> = <strong>{{ '%.3f'|format(fusion.tau2) }}</strong></div></div>
+    <div class="panel"><h5>Fusion performance on the test years</h5>
+      <table class="table table-sm small mb-0"><tbody><tr><td>Accuracy</td><td>{{ '%.3f'|format(fusion.test.accuracy) }}</td></tr><tr><td>Precision</td><td>{{ '%.3f'|format(fusion.test.precision) }}</td></tr><tr><td>Recall</td><td>{{ '%.3f'|format(fusion.test.recall) }}</td></tr><tr><td>F1-score</td><td>{{ '%.3f'|format(fusion.test.f1) }}</td></tr><tr><td>ROC-AUC</td><td>{{ '%.3f'|format(fusion.test.roc_auc) }}</td></tr></tbody></table></div></div>
+  <div class="col-lg-7"><div class="panel"><h5>Model weights</h5><div style="height:230px"><canvas id="wChart"></canvas></div>
+    <table class="table table-sm small mt-2"><thead><tr><th>Model</th><th>Validation AUC</th><th>Weight &alpha;</th></tr></thead><tbody>
+      {% for n, w in fusion.weights.items() %}<tr><td>{{ n }}</td><td>{{ '%.4f'|format(art.fusion.validation_auc[n]) if art.fusion.validation_auc[n] is not none else 'failed' }}</td><td>{{ '%.3f'|format(w) }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-12"><div class="panel"><h5>Latest assessment: individual predictions &rarr; combined prediction</h5>
+    {% if example %}<div class="row"><div class="col-md-6"><table class="table table-sm small"><thead><tr><th>Model</th><th>Prediction</th><th>Weight used</th></tr></thead><tbody>
+      {% for x in example.model_list %}<tr><td>{{ x.name }}</td><td>{{ '%.3f'|format(x.p) if x.p is not none else 'failed' }}</td><td>{{ '%.3f'|format(x.weight) }}</td></tr>{% endfor %}
+      <tr class="fw-bold table-light"><td>Final threat score</td><td>{{ '%.3f'|format(example.threat_score) }}</td><td>{{ m.level(example.threat_level) }}</td></tr></tbody></table></div>
+      <div class="col-md-6"><div class="small fw-bold">Decision explanation</div><ul class="small">{% for l in example.explanation.summary %}<li>{{ l }}</li>{% endfor %}</ul><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('history.detail', aid=example.id) }}">Open assessment #{{ example.id }}</a></div></div>
+    {% else %}<p class="text-muted mb-2">No assessment yet.</p><a class="btn btn-grad btn-sm" href="{{ url_for('assessment.assess') }}">Run an assessment</a>{% endif %}</div></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if art %}
+<script>
+onReady(function () {
+  const w = {{ fusion.weights|tojson }};
+  HI.bar('wChart', Object.keys(w), [{label: 'Weight', data: Object.values(w), backgroundColor: HI.palette}], {plugins: {legend: {display: false}}});
+});
+</script>
+{% endif %}
+{% endblock %}

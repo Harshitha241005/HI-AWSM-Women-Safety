@@ -1,0 +1,86 @@
+{% set app_layout = false %}
+{% extends "base.html" %}
+{% block title %}{{ app_name }}{% endblock %}
+{% block public %}
+<nav class="navbar navbar-expand-lg pub-nav fixed-top" aria-label="Main">
+  <div class="container">
+    <a class="brand navbar-brand" href="#home"><img src="{{ url_for('static', filename='images/logo.svg') }}" alt="HI-AWSM logo"><span>HI-AWSM<small>Smart Women Safety Intelligence</small></span></a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon" style="filter:invert(1)"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+        <li class="nav-item"><a class="nav-link" href="#home">Home</a></li><li class="nav-item"><a class="nav-link" href="#about">About</a></li>
+        <li class="nav-item"><a class="nav-link" href="#features">Features</a></li><li class="nav-item"><a class="nav-link" href="#how">How It Works</a></li>
+        <li class="nav-item"><a class="nav-link" href="#intelligence">Safety Intelligence</a></li>
+        {% if current_user %}<li class="nav-item ms-lg-2"><a class="btn btn-grad btn-sm" href="{{ url_for('dashboard.dashboard') }}">Open Dashboard</a></li>
+        {% else %}<li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Login</a></li><li class="nav-item ms-lg-2"><a class="btn btn-grad btn-sm" href="{{ url_for('auth.register') }}">Register</a></li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="home"><div class="container"><div class="row align-items-center g-5">
+  <div class="col-lg-6">
+    <span class="tag"><i class="fa-solid fa-shield-halved me-1"></i> Predict. Protect. Prevent.</span>
+    <h1>Intelligent Women Safety Through Predictive AI</h1>
+    <p class="lead mt-3">An AI-powered safety intelligence platform that combines geographical crime intelligence, temporal analysis and hybrid machine learning to identify potential threats and support proactive emergency decisions.</p>
+    <div class="d-flex gap-3 mt-4 flex-wrap">
+      <a href="{{ url_for('dashboard.dashboard') if current_user else url_for('auth.register') }}" class="btn btn-grad btn-lg">Get Started</a>
+      <a href="#features" class="btn btn-outline-light2 btn-lg">Explore Platform</a>
+    </div>
+  </div>
+  <div class="col-lg-6"><img class="illus" src="{{ url_for('static', filename='images/hero.svg') }}" alt="Illustration: crime-risk network, map nodes and a shield"></div>
+</div></div></header>
+
+<section class="section" id="about"><div class="container"><div class="row g-5 align-items-center">
+  <div class="col-lg-6"><img class="illus" src="{{ url_for('static', filename='images/awareness.svg') }}" alt="Women's safety awareness illustration"></div>
+  <div class="col-lg-6"><div class="eyebrow">About the project</div><h2>HI-AWSM: Hybrid Intelligence Architecture for Autonomous Women Safety Management</h2>
+    <p class="mt-3">HI-AWSM is a capstone research platform. Instead of waiting for a person to press an SOS button, it estimates the safety threat of a place and time by combining crime records, geographical context, time-of-day and seasonal patterns and several machine-learning models.</p>
+    <h5 class="mt-4">Why proactive safety intelligence matters</h5>
+    <p>Reactive tools help only after danger has begun. A proactive estimate can warn earlier, guide precautions and rank which situations need the most urgent attention.</p>
+    <div class="synthetic-note"><i class="fa-solid fa-flask me-1"></i> The platform ships with a clearly labelled <strong>synthetic demonstration dataset</strong>. Real NCRB data can be uploaded in Dataset Management. Output is an AI-based risk estimate, not a guarantee.</div>
+  </div></div></div></section>
+
+<section class="section alt"><div class="container"><div class="text-center mb-5"><div class="eyebrow">Project objectives</div><h2>What the system sets out to do</h2></div>
+  <div class="row g-4">
+    {% for t, d, i in [("Assess geographical risk","Turn district-level crime history into a normalised risk score.","fa-map-location-dot"),("Learn time patterns","Model monthly and three-hour crime rhythms.","fa-clock"),("Fuse many models","Combine SVM, Random Forest, XGBoost, ANN and LSTM adaptively.","fa-diagram-project"),("Classify and prioritise","Rate threats as Low, Medium or High and rank emergencies P1 to P4.","fa-triangle-exclamation")] %}
+    <div class="col-md-6 col-lg-3"><div class="feature-card"><div class="ico"><i class="fa-solid {{ i }}"></i></div><h5>{{ t }}</h5><p class="mb-0 text-muted">{{ d }}</p></div></div>
+    {% endfor %}
+  </div></div></section>
+
+<section class="section" id="features"><div class="container"><div class="text-center mb-5"><div class="eyebrow">Main features</div><h2>An end-to-end safety intelligence platform</h2></div>
+  <div class="row g-4">
+    {% for t, d, i in [("Safety assessment","Pick a point on the map and a time; get a threat score, level, priority and an explanation.","fa-shield-heart"),("Geospatial intelligence","Interactive district risk map with crime categories and risk zones.","fa-map"),("Temporal analysis","Monthly trends, three-hour patterns and a month x time heat map.","fa-chart-line"),("AI prediction models","Five models trained and validated with leakage-free chronological splits.","fa-brain"),("Nearest police stations","Haversine distances to stations from a verified dataset you supply.","fa-building-shield"),("Records and reports","Private history, comparison, PDF / CSV / JSON reports.","fa-file-lines")] %}
+    <div class="col-md-6 col-lg-4"><div class="feature-card"><div class="ico"><i class="fa-solid {{ i }}"></i></div><h5>{{ t }}</h5><p class="mb-0 text-muted">{{ d }}</p></div></div>
+    {% endfor %}
+  </div></div></section>
+
+<section class="section alt" id="intelligence"><div class="container"><div class="row g-5">
+  <div class="col-lg-6"><div class="eyebrow">AI methodology</div><h2>Hybrid intelligence in four steps</h2>
+    <ul class="list-unstyled mt-4">
+      <li class="step"><span class="n">1</span><strong>Geospatial layer.</strong> R<sub>g</sub> scales a district's severity-weighted crime history to 0-1.</li>
+      <li class="step"><span class="n">2</span><strong>Temporal layer.</strong> T<sub>c</sub> measures how busy a month and 3-hour slot usually is.</li>
+      <li class="step"><span class="n">3</span><strong>Hybrid features and models.</strong> F<sub>h</sub> = [R<sub>g</sub>, T<sub>c</sub>, X<sub>s</sub>] feeds five models.</li>
+      <li class="step"><span class="n">4</span><strong>Adaptive decision fusion.</strong> Models that perform better on validation data get larger weights.</li>
+    </ul><img class="illus mt-3" src="{{ url_for('static', filename='images/ai.svg') }}" alt="Artificial intelligence illustration"></div>
+  <div class="col-lg-6"><div class="card-soft mb-4"><h5><i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Threat classification</h5>
+      <p class="mb-2">The fused threat score is classified with thresholds chosen on validation data:</p>
+      <span class="lvl lvl-LOW">LOW</span> <span class="lvl lvl-MEDIUM">MEDIUM</span> <span class="lvl lvl-HIGH">HIGH</span></div>
+    <div class="card-soft"><h5><i class="fa-solid fa-truck-medical text-danger me-2"></i>Emergency prioritisation</h5>
+      <p class="mb-2">A documented policy combines the threat score and the area's geographical risk:</p>
+      <span class="pr pr-P1">P1 Critical</span> <span class="pr pr-P2">P2 High</span> <span class="pr pr-P3">P3 Moderate</span> <span class="pr pr-P4">P4 Low</span>
+      <p class="small text-muted mt-3 mb-0">Priorities are recommendations. The platform does not contact authorities.</p></div>
+    <img class="illus mt-4" src="{{ url_for('static', filename='images/emergency.svg') }}" alt="Emergency response illustration"></div>
+</div></div></section>
+
+<section class="section" id="how"><div class="container"><div class="text-center mb-5"><div class="eyebrow">Project workflow</div><h2>How it works</h2></div>
+  <div class="row g-4 align-items-center"><div class="col-lg-5"><img class="illus" src="{{ url_for('static', filename='images/city.svg') }}" alt="Smart city intelligence illustration"><img class="illus mt-3" src="{{ url_for('static', filename='images/geomap.svg') }}" alt="Geographical risk mapping illustration"></div>
+  <div class="col-lg-7"><ol class="list-unstyled">
+    {% for s in ["Register and log in","Choose or upload a dataset and preprocess it","Analyse geographical and temporal crime patterns","Train the five models and fuse their decisions","Select a location and time, then run a safety assessment","Review threat level, priority, explanation and nearest police stations","Save the record, compare it with earlier ones and export PDF / CSV reports"] %}
+      <li class="step"><span class="n">{{ loop.index }}</span><div class="pt-1">{{ s }}</div></li>{% endfor %}
+  </ol><a class="btn btn-grad" href="{{ url_for('dashboard.dashboard') if current_user else url_for('auth.register') }}">Start now</a></div></div></div></section>
+
+<footer class="footer"><div class="container d-flex flex-wrap justify-content-between gap-3">
+  <div><div class="brand mb-1"><img src="{{ url_for('static', filename='images/logo.svg') }}" alt=""><span>HI-AWSM</span></div><div class="small">Predict. Protect. Prevent.</div></div>
+  <div class="small">Capstone project &middot; Hybrid Intelligence Architecture for Autonomous Women Safety Management<br>Results are AI-based risk estimates for decision support, not guarantees of safety. In an emergency call 112 (India).</div>
+</div></footer>
+{% endblock %}

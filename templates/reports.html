@@ -1,0 +1,38 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Reports and Analytics - HI-AWSM{% endblock %}
+{% block page_title %}Reports and Analytics{% endblock %}
+{% block page_sub %}PDF, CSV and JSON reports generated from your stored results.{% endblock %}
+{% block content %}
+<div class="row g-3 mb-1">
+  <div class="col-6 col-lg-3">{{ m.stat('Assessments', stats.total, 'fa-shield-heart', '#6D3FC8') }}</div>
+  <div class="col-6 col-lg-3">{{ m.stat('High-risk', stats.high, 'fa-triangle-exclamation', '#C0392B') }}</div>
+  <div class="col-6 col-lg-3">{{ m.stat('Critical P1', stats.p1, 'fa-truck-medical', '#B0182B') }}</div>
+  <div class="col-6 col-lg-3">{{ m.stat('Average score', stats.avg_score if stats.avg_score is not none else '-', 'fa-gauge', '#3E6FD8') }}</div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="panel"><h5>Assessments per month</h5><div style="height:230px">{% if months %}<canvas id="rMonth"></canvas>{% else %}<p class="text-muted text-center pt-5 small">No data yet.</p>{% endif %}</div></div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Average threat score by level</h5><div style="height:230px">{% if stats.total %}<canvas id="rAvg"></canvas>{% else %}<p class="text-muted text-center pt-5 small">No data yet.</p>{% endif %}</div></div></div>
+  <div class="col-lg-5"><div class="panel"><h5>Data exports (CSV)</h5>
+    <div class="d-grid gap-2"><a class="btn btn-outline-secondary" href="{{ url_for('reports.csv_report', kind='history') }}"><i class="fa-solid fa-file-csv me-1"></i>Historical assessment records</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('reports.csv_report', kind='predictions') }}"><i class="fa-solid fa-file-csv me-1"></i>Prediction results (per model)</a>
+      <a class="btn btn-outline-secondary {{ 'disabled' if not models }}" href="{{ url_for('reports.csv_report', kind='metrics') }}"><i class="fa-solid fa-file-csv me-1"></i>Model performance metrics</a></div>
+    <div class="small text-muted mt-2">All files contain stored results only.</div></div></div>
+  <div class="col-lg-7"><div class="panel"><h5>Assessment reports</h5>
+    {% if recent %}<table class="table table-sm align-middle"><thead><tr><th>ID</th><th>Location</th><th>Date</th><th>Level</th><th>Priority</th><th>Download</th></tr></thead><tbody>
+      {% for r in recent %}<tr><td>#{{ r.id }}</td><td>{{ r.location }}</td><td>{{ r.assessment_date }}</td><td>{{ m.level(r.threat_level) }}</td><td>{{ m.priority(r.priority_level) }}</td>
+        <td><a class="btn btn-sm btn-grad" href="{{ url_for('reports.pdf', aid=r.id) }}">PDF</a> <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.json_report', aid=r.id) }}">JSON</a></td></tr>{% endfor %}</tbody></table>
+      <a href="{{ url_for('history.history') }}" class="small">All records...</a>
+    {% else %}<p class="text-muted mb-0">No assessments yet, so there is nothing to report. <a href="{{ url_for('assessment.assess') }}">Run an assessment</a>.</p>{% endif %}</div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+onReady(function () {
+  const months = {{ months|tojson }}, avg = {{ avg|tojson }};
+  if (Object.keys(months).length) HI.bar('rMonth', Object.keys(months), [{label: 'Assessments', data: Object.values(months), backgroundColor: HI.colors.purple}], {plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}});
+  if ({{ stats.total }}) HI.bar('rAvg', ['LOW', 'MEDIUM', 'HIGH'], [{data: [avg.LOW, avg.MEDIUM, avg.HIGH], backgroundColor: [HI.colors.low, HI.colors.med, HI.colors.high]}], {plugins: {legend: {display: false}}, scales: {y: {min: 0, max: 1}}});
+});
+</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Dataset Management - HI-AWSM{% endblock %}
+{% block page_title %}Dataset Management{% endblock %}
+{% block page_sub %}Upload an NCRB-format CSV, validate and preprocess it, then activate it and retrain the models.{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8"><div class="panel"><h5>Available datasets</h5>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Records</th><th>Status</th><th>Uploaded</th><th></th></tr></thead><tbody>
+      {% for d in datasets %}<tr class="{{ 'table-success' if d.is_active }}"><td>#{{ d.id }}</td><td>{{ d.dataset_name }}{% if d.is_active %} <span class="badge bg-success">ACTIVE</span>{% endif %}</td><td>{{ m.dataset_badge(d) }}</td><td>{{ '{:,}'.format(d.sample_count) }}</td><td>{{ d.status }}</td><td class="small">{{ d.upload_date }}</td><td><a class="btn btn-sm btn-light" href="{{ url_for('datasets.detail', did=d.id) }}">Open</a></td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-4"><div class="panel"><h5>Upload a CSV dataset</h5>
+    <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-2"><label class="form-label small" for="name">Dataset name</label><input class="form-control form-control-sm" id="name" name="name" maxlength="120"></div>
+      <div class="mb-2"><label class="form-label small" for="origin">Source of the data</label><select class="form-select form-select-sm" id="origin" name="origin"><option value="ncrb_real">Real NCRB data</option><option value="custom">Other / custom data</option></select>
+        <div class="form-text">Choose "Real NCRB data" only for genuine NCRB figures. Synthetic data is never labelled as real.</div></div>
+      <div class="mb-2"><input class="form-control form-control-sm" type="file" name="file" accept=".csv" required></div>
+      <button class="btn btn-grad btn-sm w-100">Upload and validate</button></form>
+    <hr><div class="small"><strong>Expected columns:</strong> district, year, the 7 NCRB crime categories; optional: state, latitude, longitude, month, time_slot (0-7) or hour, pop_density, lighting, police_density. <a href="{{ url_for('datasets.template') }}">Download a header template</a>.<br>NCRB publishes annual totals; without month/time columns the temporal distribution is <u>assumed</u> and flagged. Maximum file size: 20 MB.</div></div></div>
+</div>
+{% endblock %}

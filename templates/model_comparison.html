@@ -1,0 +1,80 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}AI Prediction Models - HI-AWSM{% endblock %}
+{% block page_title %}AI Prediction Models{% endblock %}
+{% block page_sub %}SVM, Random Forest, XGBoost, ANN and LSTM: trained, validated and tested with a chronological split.{% endblock %}
+{% block content %}
+{{ m.synth_note(active) }}
+<div class="panel">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div><h5 class="mb-1">Model training</h5>
+      <div class="small text-muted">Active dataset: <strong>{{ active.dataset_name if active else 'none' }}</strong>. Training uses the first years for training, the next two for validation and the last two as an unseen test set.
+      {% if metrics %}<br>Last trained: <strong>{{ metrics.trained_at }}</strong> (dataset #{{ metrics.dataset_id }}).{% endif %}</div></div>
+    <form method="post" action="{{ url_for('ml.train') }}" class="d-flex align-items-center gap-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-check"><input class="form-check-input" type="checkbox" name="fast" id="fast"><label class="form-check-label small" for="fast">Quick mode (smaller models)</label></div>
+      <button class="btn btn-grad" id="trainBtn" type="submit"><i class="fa-solid fa-play me-1"></i>{{ 'Retrain models' if metrics else 'Train models' }}</button></form>
+  </div>
+  <div id="trainBox" class="mt-3" style="display:none"><div class="progress"><div id="trainBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%;background:#6D3FC8">0%</div></div><div id="trainMsg" class="small mt-1 text-muted"></div></div>
+</div>
+{% if not metrics %}
+  <div class="panel text-center py-5"><i class="fa-solid fa-brain fa-2x text-muted mb-3"></i><p>No trained models yet. Press <strong>Train models</strong> (about two minutes).</p></div>
+{% else %}
+<div class="row g-3">
+  <div class="col-12"><div class="panel"><h5>Performance on the unseen test years ({{ metrics.split.test_years|join(', ') }})</h5>
+    <div class="small text-muted mb-2">Samples: train {{ '{:,}'.format(metrics.split.sizes.train) }}, validation {{ '{:,}'.format(metrics.split.sizes.val) }}, test {{ '{:,}'.format(metrics.split.sizes.test) }}. A slot is "high-threat" when it has &ge; {{ metrics.split.high_threat_incident_threshold|int }} incidents. Metrics are for the high-threat class; the decision threshold of each model is the best-F1 threshold on the validation years.</div>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Model</th><th>Status</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>Macro-F1</th><th>ROC-AUC</th><th>Val. AUC</th><th>Train time</th><th>Test time</th><th>Implementation</th></tr></thead><tbody>
+      {% for n in model_names %}{% set r = metrics.models[n] %}
+        {% if r.status == 'trained' %}<tr><td><strong>{{ n }}</strong></td><td><span class="badge bg-success">trained</span></td><td>{{ '%.3f'|format(r.test.accuracy) }}</td><td>{{ '%.3f'|format(r.test.precision) }}</td><td>{{ '%.3f'|format(r.test.recall) }}</td><td>{{ '%.3f'|format(r.test.f1) }}</td><td>{{ '%.3f'|format(r.test.macro_f1) }}</td><td>{{ '%.3f'|format(r.test.roc_auc) }}</td><td>{{ '%.3f'|format(r.validation.roc_auc) }}</td><td>{{ '%.1f'|format(r.test.training_time_s) }} s</td><td>{{ '%.3f'|format(r.test.testing_time_s) }} s</td><td class="small text-muted">{{ r.test.backend }}</td></tr>
+        {% else %}<tr class="table-danger"><td><strong>{{ n }}</strong></td><td><span class="badge bg-danger">failed</span></td><td colspan="10" class="small">{{ r.error }}</td></tr>{% endif %}
+      {% endfor %}
+      {% set f = metrics.fusion.test %}<tr class="table-light fw-bold"><td>Adaptive Decision Fusion</td><td><span class="badge bg-success">fused</span></td><td>{{ '%.3f'|format(f.accuracy) }}</td><td>{{ '%.3f'|format(f.precision) }}</td><td>{{ '%.3f'|format(f.recall) }}</td><td>{{ '%.3f'|format(f.f1) }}</td><td>{{ '%.3f'|format(f.macro_f1) }}</td><td>{{ '%.3f'|format(f.roc_auc) }}</td><td>{{ '%.3f'|format(metrics.fusion.validation.roc_auc) }}</td><td>-</td><td>-</td><td class="small text-muted">weights from validation AUC</td></tr>
+    </tbody></table></div>
+    <div class="small text-muted">All numbers were measured from this training run; none are pre-filled.</div></div></div>
+  <div class="col-lg-7"><div class="panel"><h5>Model performance comparison</h5><div style="height:300px"><canvas id="mPerf"></canvas></div></div></div>
+  <div class="col-lg-5"><div class="panel"><h5>ROC curves (test years)</h5><div style="height:300px"><canvas id="mRoc"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="panel"><h5>Training and testing time (s)</h5><div style="height:240px"><canvas id="mTime"></canvas></div></div></div>
+  <div class="col-lg-8"><div class="panel"><h5>Confusion matrices (test years; rows = actual, columns = predicted)</h5><div class="row">
+    {% for n in model_names %}{% set r = metrics.models[n] %}{% if r.status == 'trained' %}{% set cm = r.test.confusion_matrix %}
+    <div class="col-6 col-md-4 mb-3"><div class="small fw-bold mb-1">{{ n }}</div><div class="cm"><div style="background:#2E9E5B" title="true negatives">{{ cm[0][0] }}</div><div style="background:#E69A0C" title="false positives">{{ cm[0][1] }}</div><div style="background:#E0662B" title="false negatives">{{ cm[1][0] }}</div><div style="background:#1F2A5C" title="true positives">{{ cm[1][1] }}</div></div></div>{% endif %}{% endfor %}
+    {% set cm = metrics.fusion.test.confusion_matrix %}<div class="col-6 col-md-4 mb-3"><div class="small fw-bold mb-1">Adaptive Decision Fusion</div><div class="cm"><div style="background:#2E9E5B">{{ cm[0][0] }}</div><div style="background:#E69A0C">{{ cm[0][1] }}</div><div style="background:#E0662B">{{ cm[1][0] }}</div><div style="background:#1F2A5C">{{ cm[1][1] }}</div></div></div>
+    </div><div class="small text-muted">Green = true negative, amber = false positive (false alarm), orange = false negative (missed threat), navy = true positive.</div></div></div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+onReady(function () {
+  const M = {{ metrics|tojson }}, status = {{ status|tojson }};
+  if (M) {
+    const names = {{ model_names|tojson }}.filter(n => M.models[n].status === 'trained');
+    HI.bar('mPerf', names.concat(['Fusion']), [
+      {label: 'Accuracy', data: names.map(n => M.models[n].test.accuracy).concat([M.fusion.test.accuracy]), backgroundColor: HI.colors.navy},
+      {label: 'Precision', data: names.map(n => M.models[n].test.precision).concat([M.fusion.test.precision]), backgroundColor: HI.colors.blue},
+      {label: 'Recall', data: names.map(n => M.models[n].test.recall).concat([M.fusion.test.recall]), backgroundColor: HI.colors.teal},
+      {label: 'F1', data: names.map(n => M.models[n].test.f1).concat([M.fusion.test.f1]), backgroundColor: HI.colors.purple},
+      {label: 'ROC-AUC', data: names.map(n => M.models[n].test.roc_auc).concat([M.fusion.test.roc_auc]), backgroundColor: HI.colors.med}], {scales: {y: {min: 0.5, max: 1}}});
+    const ds = names.map((n, i) => ({label: n, data: M.models[n].test.roc_fpr.map((x, j) => ({x: x, y: M.models[n].test.roc_tpr[j]})), borderColor: HI.palette[i], showLine: true, pointRadius: 0, borderWidth: 1.4}));
+    ds.push({label: 'Fusion', data: M.fusion.test.roc_fpr.map((x, j) => ({x: x, y: M.fusion.test.roc_tpr[j]})), borderColor: '#000', showLine: true, pointRadius: 0, borderWidth: 2.4});
+    ds.push({label: 'Chance', data: [{x: 0, y: 0}, {x: 1, y: 1}], borderColor: '#aaa', borderDash: [5, 5], showLine: true, pointRadius: 0, borderWidth: 1});
+    HI.chart('mRoc', {type: 'scatter', data: {datasets: ds}, options: {responsive: true, maintainAspectRatio: false, scales: {x: {min: 0, max: 1, title: {display: true, text: 'False positive rate'}}, y: {min: 0, max: 1, title: {display: true, text: 'True positive rate'}}}}});
+    HI.bar('mTime', names, [{label: 'Training (s)', data: names.map(n => M.models[n].test.training_time_s), backgroundColor: HI.colors.navy}, {label: 'Testing (s)', data: names.map(n => M.models[n].test.testing_time_s), backgroundColor: HI.colors.teal}]);
+  }
+  // live training progress
+  const box = document.getElementById('trainBox'), bar = document.getElementById('trainBar'), msg = document.getElementById('trainMsg'), btn = document.getElementById('trainBtn');
+  let timer = null;
+  async function poll() {
+    try {
+      const r = await HI.csrfFetch('/api/training/status'); const s = await r.json();
+      if (s.running || s.error || (s.progress && s.progress < 100 && s.started_at)) {
+        box.style.display = 'block'; bar.style.width = s.progress + '%'; bar.textContent = s.progress + '%'; msg.textContent = s.message + ' (' + s.elapsed + ' s)';
+        btn.disabled = s.running;
+      }
+      if (s.error) { bar.classList.remove('progress-bar-animated'); bar.style.background = '#C0392B'; msg.textContent = 'Training failed: ' + s.error; clearInterval(timer); btn.disabled = false; }
+      else if (!s.running && s.progress === 100) { clearInterval(timer); bar.classList.remove('progress-bar-animated'); msg.textContent = 'Training complete. Reloading ...'; setTimeout(() => location.reload(), 900); }
+    } catch (e) {}
+  }
+  if (status.running) { timer = setInterval(poll, 1500); poll(); }
+});
+</script>
+{% endblock %}

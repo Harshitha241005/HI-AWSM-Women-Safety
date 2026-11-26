@@ -1,0 +1,23 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Emergency Prioritisation - HI-AWSM{% endblock %}
+{% block page_title %}Emergency Prioritisation{% endblock %}
+{% block page_sub %}Threat level and geographical risk are mapped to priorities P1 to P4 by a documented policy.{% endblock %}
+{% block content %}
+<div class="disclaimer mb-3"><i class="fa-solid fa-circle-info me-1"></i><strong>Recommendations only.</strong> {{ disclaimer }} {{ numbers }}.</div>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="panel"><h5>Decision policy</h5>
+    <p class="small">Emergency priority score <strong>E<sub>p</sub> = &lambda; P<sub>th</sub> + (1 &minus; &lambda;) R<sub>g</sub></strong>, &lambda; = 0.7. {{ rules }}</p>
+    <table class="table table-sm"><thead><tr><th>Priority</th><th>Rule</th><th>Description</th><th>Recommended response</th></tr></thead><tbody>
+      {% for p in policy %}<tr><td>{{ m.priority(p[0]) }}</td><td class="small">{{ p[1] }}</td><td class="small">{{ p[2] }}</td><td class="small">{{ p[3] }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-lg-5"><div class="panel"><h5>Your priority distribution</h5><div style="height:250px"><canvas id="pDist"></canvas></div></div></div>
+  <div class="col-12"><div class="panel"><h5>Recent P1 / P2 assessments</h5>
+    {% if urgent %}<div class="table-responsive"><table class="table table-sm"><thead><tr><th>ID</th><th>Location</th><th>Date</th><th>Time</th><th>Level</th><th>Priority</th><th>Suggested action</th></tr></thead><tbody>
+      {% for r in urgent %}<tr><td><a href="{{ url_for('history.detail', aid=r.id) }}">#{{ r.id }}</a></td><td>{{ r.location }}</td><td>{{ r.assessment_date }}</td><td>{{ r.assessment_time }}</td><td>{{ m.level(r.threat_level) }}</td><td>{{ m.priority(r.priority_level) }}</td><td class="small">{{ r.recommendations[0] }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="text-muted small mb-0">No P1 or P2 assessments yet.</p>{% endif %}</div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>onReady(function () { HI.bar('pDist', {{ policy|map(attribute=0)|list|tojson }}, [{label: 'Assessments', data: {{ dist|tojson }}, backgroundColor: ['#B0182B', '#E0662B', '#E6A817', '#2E9E5B']}], {plugins: {legend: {display: false}}, scales: {y: {beginAtZero: true, ticks: {precision: 0}}}}); });</script>
+{% endblock %}

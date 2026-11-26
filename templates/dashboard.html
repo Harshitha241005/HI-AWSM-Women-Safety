@@ -1,0 +1,50 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Dashboard - HI-AWSM{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_sub %}Your safety assessments and the crime intelligence behind them. Every figure comes from the database.{% endblock %}
+{% block content %}
+{{ m.synth_note(d.dataset if d.has_dataset else none) }}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-2">{{ m.stat('Total assessments', d.stats.total, 'fa-shield-heart', '#6D3FC8') }}</div>
+  <div class="col-6 col-xl-2">{{ m.stat('Low risk', d.stats.low, 'fa-circle-check', '#2E9E5B') }}</div>
+  <div class="col-6 col-xl-2">{{ m.stat('Medium risk', d.stats.medium, 'fa-circle-exclamation', '#E69A0C') }}</div>
+  <div class="col-6 col-xl-2">{{ m.stat('High risk', d.stats.high, 'fa-triangle-exclamation', '#C0392B') }}</div>
+  <div class="col-6 col-xl-2">{{ m.stat('Critical P1 alerts', d.stats.p1, 'fa-truck-medical', '#B0182B') }}</div>
+  <div class="col-6 col-xl-2">{{ m.stat('Average threat score', d.stats.avg_score if d.stats.avg_score is not none else '-', 'fa-gauge', '#3E6FD8') }}</div>
+</div>
+{% if d.stats.total == 0 %}
+<div class="panel d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h5 class="mb-1">Run your first safety assessment</h5><div class="text-muted">No assessments yet. Pick a location on the map and a time to see a threat score, level and priority.</div></div><a class="btn btn-grad" href="{{ url_for('assessment.assess') }}">New assessment</a></div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-4"><div class="panel"><h5>Threat distribution (your assessments)</h5><div style="height:250px">{% if d.stats.total %}<canvas id="cDist"></canvas>{% else %}<p class="text-muted pt-5 text-center">No data yet.</p>{% endif %}</div></div></div>
+  <div class="col-lg-8"><div class="panel"><h5>Monthly crime trend (average incidents per year)</h5><div style="height:250px">{% if d.has_dataset %}<canvas id="cMonth"></canvas>{% else %}<p class="text-muted pt-5 text-center">Activate a dataset first.</p>{% endif %}</div></div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Three-hour crime pattern</h5><div style="height:250px">{% if d.has_dataset %}<canvas id="cSlot"></canvas>{% endif %}</div></div></div>
+  <div class="col-lg-3"><div class="panel"><h5>Geographic risk distribution</h5><div style="height:250px">{% if d.has_dataset %}<canvas id="cZone"></canvas>{% endif %}</div></div></div>
+  <div class="col-lg-3"><div class="panel"><h5>Model performance (test years)</h5><div style="height:250px">{% if d.model_perf %}<canvas id="cPerf"></canvas>{% else %}<p class="text-muted pt-5 text-center small">Train the models to see this.</p>{% endif %}</div></div></div>
+</div>
+<div class="panel"><div class="d-flex justify-content-between"><h5>Recent safety assessments</h5><a href="{{ url_for('history.history') }}">View all</a></div>
+  {% if d.recent %}<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>ID</th><th>Location</th><th>Date</th><th>Time</th><th>Threat level</th><th>Priority</th><th>Recommended action</th></tr></thead><tbody>
+    {% for r in d.recent %}<tr><td><a href="{{ url_for('history.detail', aid=r.id) }}">#{{ r.id }}</a></td><td>{{ r.location }}</td><td>{{ r.assessment_date }}</td><td>{{ r.assessment_time }}</td><td>{{ m.level(r.threat_level) }}</td><td>{{ m.priority(r.priority_level) }}</td><td class="small">{{ r.recommendations[0] if r.recommendations else '-' }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="text-muted mb-0">No assessments yet.</p>{% endif %}</div>
+{% endblock %}
+{% block scripts %}
+<script>
+onReady(function () {
+  const d = {{ d|tojson }};
+  const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const slots = {{ ["00-03","03-06","06-09","09-12","12-15","15-18","18-21","21-24"]|tojson }};
+  if (d.stats.total) HI.doughnut('cDist', ['Low','Medium','High'], d.distribution, [HI.colors.low, HI.colors.med, HI.colors.high]);
+  if (d.has_dataset) {
+    HI.line('cMonth', mon, [{label:'Incidents per year', data:d.monthly, borderColor:HI.colors.purple, backgroundColor:'rgba(109,63,200,.15)', fill:true}], {plugins:{legend:{display:false}}});
+    HI.bar('cSlot', slots, [{label:'Incidents per year', data:d.slots, backgroundColor:HI.colors.blue}]);
+    const z = d.zones || {};
+    HI.doughnut('cZone', Object.keys(z), Object.values(z), Object.keys(z).map(k => k.startsWith('Low') ? HI.colors.low : k.startsWith('Medium') ? HI.colors.med : HI.colors.high));
+  }
+  if (d.model_perf && d.model_perf.length) {
+    HI.bar('cPerf', d.model_perf.map(x => x.name.replace('Adaptive Decision Fusion','Fusion')), [{label:'Accuracy', data:d.model_perf.map(x=>x.accuracy), backgroundColor:HI.colors.navy}, {label:'F1', data:d.model_perf.map(x=>x.f1), backgroundColor:HI.colors.teal}], {scales:{y:{min:0.6,max:1}}});
+  }
+});
+</script>
+{% endblock %}

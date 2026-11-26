@@ -1,0 +1,49 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Nearby Police Stations - HI-AWSM{% endblock %}
+{% block page_title %}Nearby Police Stations{% endblock %}
+{% block page_sub %}Nearest stations by Haversine distance, from a verified station dataset that you supply.{% endblock %}
+{% block content %}
+<div class="synthetic-note mb-3" style="border-color:#2A9D8F;background:#E9F7F5"><i class="fa-solid fa-shield-halved me-1"></i><strong>No station information is invented.</strong> This module only uses stations from a CSV file you upload (verified list) or from an optional OpenStreetMap import (community data, labelled as such). Stations loaded now: <strong>{{ total }}</strong>.</div>
+<div class="row g-3">
+  <div class="col-xl-8"><div class="panel"><h5>Map</h5><div id="pmap" class="map tall"></div>
+    <div class="small mt-2 text-muted">Click on the map to search for the nearest stations from that point. Black marker = selected location, blue squares = stations.</div></div></div>
+  <div class="col-xl-4">
+    <div class="panel"><h5>Nearest stations</h5>
+      {% if point %}<div class="small text-muted mb-2">From {{ point.label or 'selected point' }} ({{ '%.4f'|format(point.lat) }}, {{ '%.4f'|format(point.lon) }})</div>
+        {% if nearest %}<ol class="small ps-3 mb-0">{% for s in nearest %}<li class="mb-2"><strong>{{ s.name }}</strong><br>{{ '%.2f'|format(s.distance_km) }} km{% if s.district %} &middot; {{ s.district }}{% endif %}{% if s.phone %}<br><i class="fa-solid fa-phone"></i> {{ s.phone }}{% endif %}{% if s.address %}<br>{{ s.address }}{% endif %}<br><a target="_blank" rel="noopener" href="{{ s.directions_url }}">Directions in Google Maps</a><div class="text-muted">{{ s.source }}</div></li>{% endfor %}</ol>
+        {% else %}<p class="small mb-0">No stations are loaded yet. Use the options below.</p>{% endif %}
+      {% else %}<p class="small text-muted mb-0">Select a point on the map or open this page from an assessment.</p>{% endif %}</div>
+    <div class="panel"><h5>1. Upload a verified station list</h5>
+      <form method="post" action="{{ url_for('police.upload') }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="form-control mb-2" type="file" name="file" accept=".csv" required>
+        <div class="form-text mb-2">Columns: <code>name, latitude, longitude</code> (optional: district, address, phone). <a href="{{ url_for('police.template') }}">Download the template</a>.</div>
+        <button class="btn btn-grad btn-sm">Import stations</button></form></div>
+    <div class="panel"><h5>2. Import from OpenStreetMap (optional)</h5>
+      <form method="post" action="{{ url_for('police.import_osm') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2"><div class="col-4"><input class="form-control form-control-sm" name="lat" id="oLat" placeholder="Lat" value="{{ point.lat if point else '' }}" required></div><div class="col-4"><input class="form-control form-control-sm" name="lon" id="oLon" placeholder="Lon" value="{{ point.lon if point else '' }}" required></div><div class="col-4"><input class="form-control form-control-sm" name="radius" value="15" title="Radius in km (1-50)"></div></div>
+        <div class="form-text my-2">Downloads police stations within the radius from OpenStreetMap (needs internet). The data is community-maintained and may be incomplete: verify before relying on it.</div>
+        <button class="btn btn-outline-secondary btn-sm">Import nearby stations</button></form></div>
+    {% if total %}<div class="panel"><h6>Loaded sources</h6><ul class="small">{% for s in sources %}<li>{{ s }}</li>{% endfor %}</ul>
+      <form method="post" action="{{ url_for('police.clear') }}" onsubmit="return confirm('Remove all loaded police stations?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger btn-sm">Remove all stations</button></form></div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+onReady(function () {
+  const stations = {{ stations|tojson }}, point = {{ point|tojson }}, nearest = {{ nearest|tojson }};
+  const map = HI.map('pmap', [22.5, 79], 5);
+  if (!map) return;
+  const bounds = [];
+  const icon = L.divIcon({className: '', html: '<div style="width:14px;height:14px;background:#2b6cb0;border:2px solid #fff;box-shadow:0 0 3px #000"></div>'});
+  stations.forEach(s => { L.marker([s.latitude, s.longitude], {icon}).bindPopup('<strong>' + s.name + '</strong><br>' + (s.district || '') + '<br>' + (s.phone || '')).addTo(map); bounds.push([s.latitude, s.longitude]); });
+  let marker = null;
+  function setPoint(lat, lon) { if (marker) map.removeLayer(marker); marker = L.circleMarker([lat, lon], {radius: 8, color: '#000', fillColor: '#000', fillOpacity: .9}).addTo(map); }
+  if (point) { setPoint(point.lat, point.lon); bounds.push([point.lat, point.lon]); nearest.forEach(s => L.polyline([[point.lat, point.lon], [s.latitude, s.longitude]], {color: '#6D3FC8', weight: 2, dashArray: '4'}).bindTooltip(s.distance_km + ' km').addTo(map)); }
+  if (bounds.length) map.fitBounds(bounds, {padding: [40, 40], maxZoom: 12});
+  map.on('click', e => { window.location = '{{ url_for("police.police_stations") }}?lat=' + e.latlng.lat.toFixed(5) + '&lon=' + e.latlng.lng.toFixed(5); });
+});
+</script>
+{% endblock %}

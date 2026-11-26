@@ -1,0 +1,57 @@
+{# Shared result view: used by the assessment page and the history detail page. Expects `result`. #}
+{% import "_macros.html" as m %}
+<div id="result" class="mt-3">
+  <div class="result-banner {{ result.threat_level }} mb-3">
+    <div><div class="small opacity-75">Threat level</div><div class="big">{{ result.threat_level }}</div></div>
+    <div><div class="small opacity-75">Emergency priority</div><div class="big" style="font-size:1.6rem">{{ result.priority_level }}</div></div>
+    <div><div class="small opacity-75">Overall threat score</div><div class="big">{{ '%.3f'|format(result.threat_score) }}</div></div>
+    <div class="ms-auto small" style="max-width:340px">Assessment #{{ result.id }} &middot; {{ result.location }}<br>{{ result.assessment_date }} {{ result.assessment_time }} ({{ result.decision_fusion_output.slot_label }})</div>
+  </div>
+  <div class="disclaimer mb-3"><i class="fa-solid fa-circle-info me-1"></i><strong>AI-based risk estimate.</strong> {{ result.disclaimer }}</div>
+  <div class="row g-3">
+    <div class="col-lg-4"><div class="panel h-100"><h6>Geographical and temporal risk</h6>
+      <div class="mb-2 small">Geospatial risk R<sub>g</sub> <strong>{{ '%.3f'|format(result.geospatial_risk) }}</strong> <span class="text-muted">({{ result.zone }})</span></div>
+      <div class="progress mb-3"><div class="progress-bar" style="width:{{ (result.geospatial_risk*100)|round }}%;background:#6D3FC8"></div></div>
+      <div class="mb-2 small">Temporal risk T<sub>c</sub> <strong>{{ '%.3f'|format(result.temporal_risk) }}</strong></div>
+      <div class="progress mb-3"><div class="progress-bar" style="width:{{ (result.temporal_risk*100)|round }}%;background:#2A9D8F"></div></div>
+      <div class="mb-2 small">Fused threat score <strong>{{ '%.3f'|format(result.threat_score) }}</strong></div>
+      <div class="progress"><div class="progress-bar" style="width:{{ (result.threat_score*100)|round }}%;background:#C0392B"></div></div>
+      <div class="small text-muted mt-3">District <strong>{{ result.district }}</strong>{% if result.state %} ({{ result.state }}){% endif %}{% if result.travel_context %}<br>Travel context: {{ result.travel_context }}{% endif %}</div>
+    </div></div>
+    <div class="col-lg-8"><div class="panel h-100"><h6>Model predictions and adaptive decision fusion</h6>
+      <div class="row"><div class="col-md-6"><div style="height:220px"><canvas id="modelChart"></canvas></div></div>
+      <div class="col-md-6"><table class="table table-sm small"><thead><tr><th>Model</th><th>Prediction</th><th>Weight</th></tr></thead><tbody>
+        {% for x in result.model_list %}<tr><td>{{ x.name }}</td><td>{% if x.p is not none %}{{ '%.3f'|format(x.p) }}{% else %}<span class="text-danger">failed</span>{% endif %}</td><td>{{ '%.3f'|format(x.weight) }}</td></tr>{% endfor %}
+        <tr class="table-light fw-bold"><td>Fused</td><td>{{ '%.3f'|format(result.threat_score) }}</td><td>1.000</td></tr></tbody></table>
+        <div class="small text-muted">Thresholds: medium &ge; {{ '%.3f'|format(result.decision_fusion_output.tau1) }}, high &ge; {{ '%.3f'|format(result.decision_fusion_output.tau2) }}</div></div></div>
+    </div></div>
+    <div class="col-lg-6"><div class="panel h-100"><h6>Why this level was assigned</h6>
+      <ul class="small mb-2">{% for l in result.explanation.summary %}<li>{{ l }}</li>{% endfor %}</ul>
+      <table class="table table-sm small mb-1"><thead><tr><th>Main contributing features</th><th>Value</th><th></th></tr></thead><tbody>
+        {% for f in result.explanation.top_features %}<tr><td title="{{ f.description }}">{{ f.feature }} <span class="text-muted">({{ f.group }})</span></td><td>{{ f.value }}</td><td class="text-muted">{{ f.direction }}</td></tr>{% endfor %}</tbody></table>
+      <div class="small text-muted">{{ result.explanation.note }}</div></div></div>
+    <div class="col-lg-6"><div class="panel h-100"><h6>Emergency priority and recommended actions</h6>
+      {% if result.priority_info %}<p class="small mb-2">{{ m.priority(result.priority_level) }} <span class="text-muted">({{ result.priority_info.rule }})</span><br>{{ result.priority_info.meaning }}.<br><strong>Suggested response:</strong> {{ result.priority_info.response }}.</p>{% endif %}
+      <ul class="small mb-0">{% for r in result.recommendations %}<li>{{ r }}</li>{% endfor %}</ul>
+      <div class="small text-muted mt-2">These are recommendations only. No alert is sent to any authority.</div></div></div>
+    <div class="col-12"><div class="panel"><h6>Nearest police stations</h6>
+      {% if result.police_stations %}<div class="table-responsive"><table class="table table-sm small"><thead><tr><th>Station</th><th>District</th><th>Distance</th><th>Phone</th><th>Source</th><th></th></tr></thead><tbody>
+        {% for s in result.police_stations %}<tr><td>{{ s.name }}</td><td>{{ s.district or '-' }}</td><td>{{ '%.2f'|format(s.distance_km) }} km</td><td>{{ s.phone or '-' }}</td><td class="text-muted">{{ s.source }}</td><td><a target="_blank" rel="noopener" href="{{ s.directions_url }}">Directions</a></td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<p class="small mb-0">No verified police-station dataset is loaded, so no stations can be listed (none are invented). <a href="{{ url_for('police.police_stations') }}">Load a station dataset</a> and run the assessment again.</p>{% endif %}</div></div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 mt-2">
+    <a class="btn btn-grad btn-sm" href="{{ url_for('reports.pdf', aid=result.id) }}"><i class="fa-solid fa-file-pdf me-1"></i>PDF report</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('reports.json_report', aid=result.id) }}"><i class="fa-solid fa-code me-1"></i>JSON</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('geospatial.geospatial', assessment=result.id) }}"><i class="fa-solid fa-map me-1"></i>View on risk map</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('police.police_stations', assessment=result.id) }}"><i class="fa-solid fa-building-shield me-1"></i>Police stations map</a>
+  </div>
+</div>
+<script>
+onReady(function () {
+  const r = {{ result|tojson }};
+  const names = r.model_list.filter(x => x.p !== null).map(x => x.name).concat(['Fused']);
+  const vals = r.model_list.filter(x => x.p !== null).map(x => x.p).concat([r.threat_score]);
+  const col = {LOW: HI.colors.low, MEDIUM: HI.colors.med, HIGH: HI.colors.high}[r.threat_level];
+  HI.bar('modelChart', names, [{data: vals, backgroundColor: names.map((n, i) => i === names.length - 1 ? col : '#5B6FB5')}], {scales:{y:{min:0,max:1}}});
+});
+</script>

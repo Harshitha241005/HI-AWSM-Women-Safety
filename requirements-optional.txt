@@ -1,0 +1,3 @@
+# Optional: the real XGBoost library. Without it the application uses scikit-learn gradient boosting
+# (same algorithm family) and says so on the AI Prediction Models page.
+xgboost>=1.7

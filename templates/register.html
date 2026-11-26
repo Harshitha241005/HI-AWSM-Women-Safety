@@ -1,0 +1,23 @@
+{% set app_layout = false %}
+{% extends "base.html" %}
+{% block title %}Register - HI-AWSM{% endblock %}
+{% block public %}
+<div class="auth-wrap"><div class="auth-card">
+  <div class="text-center mb-3"><a href="{{ url_for('dashboard.index') }}"><img src="{{ url_for('static', filename='images/logo.svg') }}" width="60" alt="HI-AWSM logo"></a>
+    <h1 class="h4 mt-2 fw-bold" style="color:#1F2A5C">Create your account</h1></div>
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="alert alert-{{ cat }} py-2">{{ m }}</div>{% endfor %}{% endwith %}
+  <form method="post" novalidate id="regForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3"><label class="form-label" for="full_name">Full name</label><input class="form-control" id="full_name" name="full_name" value="{{ form.get('full_name','') }}" required></div>
+    <div class="mb-3"><label class="form-label" for="email">E-mail</label><input class="form-control" type="email" id="email" name="email" value="{{ form.get('email','') }}" required></div>
+    <div class="mb-3"><label class="form-label" for="username">Username</label><input class="form-control" id="username" name="username" value="{{ form.get('username','') }}" required autocomplete="username"></div>
+    <div class="row g-2">
+      <div class="col-md-6 mb-3"><label class="form-label" for="password">Password</label><input class="form-control" type="password" id="password" name="password" required autocomplete="new-password"></div>
+      <div class="col-md-6 mb-3"><label class="form-label" for="confirm_password">Confirm</label><input class="form-control" type="password" id="confirm_password" name="confirm_password" required autocomplete="new-password"></div>
+    </div>
+    <div class="form-text mb-3">At least 8 characters with a letter and a digit.</div>
+    <button class="btn btn-grad w-100" type="submit">Register</button>
+  </form>
+  <p class="text-center small mt-3 mb-0">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</div></div>
+{% endblock %}

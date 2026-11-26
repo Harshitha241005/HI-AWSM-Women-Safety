@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+.env
+instance/
+database/*.db
+uploads/*
+!uploads/.gitkeep
+reports/*
+!reports/.gitkeep
+trained_models/*
+!trained_models/.gitkeep

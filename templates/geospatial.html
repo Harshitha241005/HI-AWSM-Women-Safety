@@ -1,0 +1,48 @@
+{% set app_layout = true %}
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Geospatial Crime Intelligence - HI-AWSM{% endblock %}
+{% block page_title %}Geospatial Crime Intelligence{% endblock %}
+{% block page_sub %}District-level crime statistics, risk scores R<sub>g</sub> and risk zones.{% endblock %}
+{% block content %}
+{% if not data %}{{ m.empty('No processed dataset is active.', 'datasets.datasets', 'Open Dataset Management') }}
+{% else %}
+{{ m.synth_note(ctx.dataset) }}
+<div class="synthetic-note mb-3" style="border-color:#2A9D8F;background:#E9F7F5"><i class="fa-solid fa-circle-info me-1"></i>Markers are <strong>district centroids</strong>, not individual incident locations. Where exact crime coordinates are unavailable the analysis stays at district level.</div>
+<div class="row g-3">
+  <div class="col-xl-8"><div class="panel"><h5>Risk map</h5><div id="gmap" class="map tall"></div>
+    <div class="small mt-2"><span class="lvl lvl-LOW">Low-risk zone &lt; 0.20</span> <span class="lvl lvl-MEDIUM">Medium 0.20-0.50</span> <span class="lvl lvl-HIGH">High &ge; 0.50</span> &nbsp; Circle size grows with R<sub>g</sub>. Blue squares: police stations (if loaded).</div></div></div>
+  <div class="col-xl-4">
+    <div class="panel"><h5>Crime category distribution</h5><div style="height:250px"><canvas id="gCat"></canvas></div></div>
+    <div class="panel"><h5>Risk zones (districts)</h5><div style="height:200px"><canvas id="gZone"></canvas></div></div>
+  </div>
+  <div class="col-lg-6"><div class="panel"><h5>Yearly crime frequency</h5><div style="height:260px"><canvas id="gYear"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="panel"><h5>Highest-risk districts</h5><div class="table-responsive"><table class="table table-sm"><thead><tr><th>District</th><th>State</th><th>R<sub>g</sub></th><th>Total crimes</th><th>Zone</th></tr></thead><tbody>
+    {% for r in data.top %}<tr><td>{{ r.district }}</td><td class="small">{{ r.state }}</td><td>{{ '%.3f'|format(r.rg) }}</td><td>{{ '{:,}'.format(r.total) }}</td><td class="small">{{ r.zone }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% if selected %}<div class="panel"><h5>Nearest stations to {{ selected.label }}</h5>{% if stations %}<ul class="mb-0">{% for s in stations %}<li>{{ s.name }} &ndash; {{ '%.2f'|format(s.distance_km) }} km</li>{% endfor %}</ul>{% else %}<p class="mb-0 small">No police-station dataset is loaded.</p>{% endif %}</div>{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if data %}
+<script>
+onReady(function () {
+  const data = {{ data|tojson }}, sel = {{ selected|tojson }}, stations = {{ stations|tojson }};
+  const map = HI.map('gmap', [22.5, 79], 5);
+  if (map) {
+    const pts = data.points;
+    pts.forEach(p => L.circleMarker([p.lat, p.lon], {radius: 6 + 16 * p.rg, color: HI.riskColor(p.rg), fillColor: HI.riskColor(p.rg), fillOpacity: .55, weight: 2})
+      .bindPopup('<strong>' + p.name + '</strong><br>' + p.state + '<br>Rg = ' + p.rg + '<br>' + p.zone + '<br>Total crimes: ' + p.total.toLocaleString()).addTo(map));
+    if (pts.length) map.fitBounds(pts.map(p => [p.lat, p.lon]), {padding: [30, 30]});
+    if (sel) { L.marker([sel.lat, sel.lon]).bindPopup(sel.label).addTo(map).openPopup(); map.setView([sel.lat, sel.lon], 8); }
+    stations.forEach(s => L.marker([s.latitude, s.longitude], {icon: L.divIcon({className: '', html: '<div style="width:14px;height:14px;background:#2b6cb0;border:2px solid #fff"></div>'})}).bindPopup(s.name + '<br>' + s.distance_km + ' km').addTo(map));
+  }
+  const cats = Object.keys(data.categories);
+  HI.chart('gCat', {type: 'bar', data: {labels: cats.map(c => c.length > 22 ? c.slice(0, 20) + '...' : c), datasets: [{data: Object.values(data.categories), backgroundColor: HI.palette}]}, options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: {legend: {display: false}}}});
+  const z = data.zones;
+  HI.doughnut('gZone', Object.keys(z), Object.values(z), Object.keys(z).map(k => k.startsWith('Low') ? HI.colors.low : k.startsWith('Medium') ? HI.colors.med : HI.colors.high));
+  HI.line('gYear', Object.keys(data.yearly), [{label: 'Incidents', data: Object.values(data.yearly), borderColor: HI.colors.purple, backgroundColor: 'rgba(109,63,200,.15)', fill: true}], {plugins: {legend: {display: false}}});
+});
+</script>
+{% endif %}
+{% endblock %}
