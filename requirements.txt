@@ -6,3 +6,4 @@ scikit-learn>=1.2
 joblib>=1.2
 matplotlib>=3.6
 reportlab>=3.6
+gunicorn
